@@ -415,28 +415,35 @@ tests/test_scoring.py::test_strict_similarity_gating_blocks_high_importance_low_
 2. **Scrutinize Password Reuse**:
    If the compromised password was reused across any other accounts, services, or remote databases, rotate those credentials immediately.
 
-### 6.3 GitHub Remote History Scrubbing Plan
-Removing `backend/.env` in a new commit stops tracking going forward, but the secret remains visible in commit `9fb5ee8` in GitHub's historical commits.
+### 6.3 Git History Scrubbing Execution & Verification
+To permanently purge the credential from repository history, `git-filter-repo` was executed locally following verified backups.
 
-To permanently purge the credential from repository history, execute the following plan after human review:
+1. **Backups Created and Verified**:
+   - Primary Git Bundle: `d:\MAXX v1\maxx-pre-rewrite-backup-2026-11-18.bundle` (verified healthy with all 6 refs).
+   - Full Mirror Clone: `d:\MAXX v1\maxx-pre-rewrite-backup-dir` (isolated disk backup).
+   - User Configuration Backup: `d:\MAXX v1\user-env-backup\.env` & `.env.local`.
 
-```bash
-# Step 1: Ensure your local backup bundle is verified
-git bundle verify "d:\MAXX v1\maxx-backup-2026-11-18.bundle"
+2. **History Rewritten**:
+   - `backend/.env` purged completely from all commits (`--invert-paths --path backend/.env`).
+   - Plaintext credentials in `backend/scripts/list_tables.py` sanitized to placeholders across all historical commits (`--replace-text replace_expressions.txt`).
+   - Rewritten Commit Range:
+     - `9fb5ee8` (Initial commit) ➔ `3bd6e0a` (Clean initial commit)
+     - `98d46d4` (Remediation commit) ➔ `b227b6f` (Clean remediation commit)
+     - `b0b52db` (Documentation commit) ➔ `5dbb2f7` (Clean documentation commit)
 
-# Step 2: Use git-filter-repo (or BFG Repo-Cleaner) to purge the file from all commits
-pip install git-filter-repo
-git filter-repo --path backend/.env --invert-paths
+3. **Post-Rewrite Secret Scan Verification**:
+   - `git log --all --full-history -- backend/.env`: **0 matches** (file completely erased from history).
+   - `git log -p -S "<exposed_password>" --all`: **0 matches** (no secret string anywhere in history).
+   - Full regex scan of all commits, trees, and diffs: **100% clean**.
+   - Test suite verification: **26 passed in 1.39s**.
 
-# Step 3: Verify the file is absent from all commits in git log
-git log --all --full-history -- "backend/.env"
-
-# Step 4: Re-add remote origin (filter-repo removes remotes for safety)
-git remote add origin https://github.com/meghamshbingi07-pro/MAXX.git
-
-# Step 5: Stop and obtain explicit human approval before force-pushing rewritten history:
-# git push origin --force --all
-```
+4. **Remote History Scrubbing Status**:
+   - `origin` remote re-added: `https://github.com/meghamshbingi07-pro/MAXX.git`.
+   - In accordance with safety rules, remote force-push is staged and awaiting explicit human approval.
+   - Proposed push command:
+     ```bash
+     git push origin --force portfolio-readiness-2026-11-18:main
+     ```
 
 ---
 
@@ -463,7 +470,7 @@ All discrepancies between project documentation and the local implementation hav
 |---|---|---|
 | **No secret-bearing environment file tracked** | **COMPLIANT** | `git ls-files backend/.env` returns empty. File is ignored. |
 | **Placeholder-only `.env.example` & correct ignore rules** | **COMPLIANT** | `.env.example` contains only placeholders; `.gitignore` rules verified. |
-| **Public-history exposure assessed & cleanup plan prepared** | **COMPLIANT** | Exposure documented; bundle created; rotation & `git-filter-repo` plan detailed. |
+| **Public-history exposure assessed & cleanup plan prepared** | **COMPLIANT** | History scrubbed locally (`3bd6e0a..5dbb2f7`); verified clean with zero leaks; force-push staged for approval. |
 | **Raw memory content omitted from default logs** | **COMPLIANT** | Verified by unit test `test_normal_retrieval_logging_omits_raw_memory_content`. |
 | **Destructive tests fail closed on non-test DB** | **COMPLIANT** | Verified by `test_destructive_safety.py` (4 passing tests). |
 | **Retrieval scoring reconciled with project evidence** | **COMPLIANT** | Canonical 5-component formula and ADR-019 strict gating active and tested. |
