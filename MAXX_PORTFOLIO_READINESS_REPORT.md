@@ -402,18 +402,18 @@ tests/test_scoring.py::test_strict_similarity_gating_blocks_high_importance_low_
 - `backend/scripts/list_tables.py` contains no plaintext credentials.
 - `backend/.env.example` contains placeholders only.
 
-### 6.2 Exposed Credential Assessment & Immediate Actions
-> [!WARNING]
-> Because `backend/.env` and `backend/scripts/list_tables.py` were included in commit `9fb5ee87ff3f4071f4c9c8f69e0731bb858d5630` on public GitHub, the PostgreSQL password must be treated as **publicly compromised**.
+### 6.2 Exposed Credential Assessment & Rotation Status
+> [!NOTE]
+> Because `backend/.env` and `backend/scripts/list_tables.py` were originally included in commit `9fb5ee87ff3f4071f4c9c8f69e0731bb858d5630` on public GitHub, the PostgreSQL password was treated as publicly compromised and has been **fully rotated**:
 
-1. **Rotate PostgreSQL Password Locally**:
-   Connect to PostgreSQL in your terminal and update the user credentials immediately:
-   ```sql
-   ALTER USER postgres WITH PASSWORD 'YourNewSecurePasswordHere';
-   ```
-   Update your local `backend/.env` file with the new password.
-2. **Scrutinize Password Reuse**:
-   If the compromised password was reused across any other accounts, services, or remote databases, rotate those credentials immediately.
+1. **PostgreSQL Password Rotation (Completed)**:
+   - A cryptographically secure 32-character random alphanumeric secret was generated and applied to user `postgres` in PostgreSQL (`postgresql-x64-17` on port `5432`).
+   - Connectivity with the new password verified: **SUCCESS**.
+   - Old password rejection verified: **REJECTED** (`InvalidPasswordError`).
+2. **Runtime Configuration Updated (Completed)**:
+   - `DATABASE_URL` in untracked `backend/.env` and `backend/.env.local` updated to target port `5432` with the new rotated credentials.
+3. **Scrutinize External Password Reuse**:
+   - If the old compromised password was reused across any other accounts, services, or remote environments, rotate those credentials immediately.
 
 ### 6.3 Git History Scrubbing Execution & Verification
 To permanently purge the credential from repository history, `git-filter-repo` was executed locally following verified backups.
@@ -470,7 +470,7 @@ All discrepancies between project documentation and the local implementation hav
 |---|---|---|
 | **No secret-bearing environment file tracked** | **COMPLIANT** | `git ls-files backend/.env` returns empty. File is ignored. |
 | **Placeholder-only `.env.example` & correct ignore rules** | **COMPLIANT** | `.env.example` contains only placeholders; `.gitignore` rules verified. |
-| **Public-history exposure assessed & cleanup plan prepared** | **COMPLIANT** | History scrubbed locally (`3bd6e0a..5dbb2f7`); verified clean with zero leaks; force-push staged for approval. |
+| **Public-history exposure assessed & cleanup plan prepared** | **COMPLIANT** | Credential rotated; history scrubbed locally (`3bd6e0a..14622ec`); zero leaks; force-push staged for approval. |
 | **Raw memory content omitted from default logs** | **COMPLIANT** | Verified by unit test `test_normal_retrieval_logging_omits_raw_memory_content`. |
 | **Destructive tests fail closed on non-test DB** | **COMPLIANT** | Verified by `test_destructive_safety.py` (4 passing tests). |
 | **Retrieval scoring reconciled with project evidence** | **COMPLIANT** | Canonical 5-component formula and ADR-019 strict gating active and tested. |
