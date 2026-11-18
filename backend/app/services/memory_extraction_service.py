@@ -1,4 +1,8 @@
+import logging
+from app.core.config import settings
 from app.services.llm_service import generate_json_response
+
+logger = logging.getLogger(__name__)
 
 
 class MemoryExtractionService:
@@ -70,15 +74,15 @@ User Message:
         try:
             result = await generate_json_response(messages)
 
-            print("\n===== MEMORY EXTRACTION =====")
-            print(result)
-            print("============================\n")
-
             if isinstance(result, list):
+                logger.info("Memory extraction produced %d candidate(s)", len(result))
+                if getattr(settings, "DEBUG_LOG_RAW_CONTENT", False):
+                    logger.debug("[OPT-IN DEBUG] Extracted memories: %s", result)
                 return result
 
+            logger.warning("Memory extraction returned non-list result: %s", type(result).__name__)
             return []
 
         except Exception as e:
-            print(f"Memory extraction error: {e}")
+            logger.error("Memory extraction error: %s", e)
             return []

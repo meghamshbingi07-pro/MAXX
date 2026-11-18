@@ -23,7 +23,6 @@ context_service = ContextService()
 
 def _append_debug_log(debug_logs: list[str], message: str) -> None:
     debug_logs.append(message)
-    print(message, flush=True)
     logger.info(message)
 extraction_service = MemoryExtractionService()
 intent_service = MemoryIntentService()

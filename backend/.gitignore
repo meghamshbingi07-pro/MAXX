@@ -1,2 +1,6 @@
-.env.local
-.env.local
+# Backend-specific environment variables & secrets
+.env
+.env.*
+*.env
+!.env.example
+

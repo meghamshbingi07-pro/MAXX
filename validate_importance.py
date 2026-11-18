@@ -7,11 +7,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
 sys.path.append(str(Path(__file__).resolve().parent / "backend"))
+from app.core.config import settings
+from app.core.test_safety import assert_disposable_database
 from app.db.session import get_session
 from app.services.memory_service import MemoryService
 from app.services.reflection_service import ReflectionService
 
 async def run_validation_tests():
+    # Fail-closed guard: prevent destructive execution against non-test databases
+    assert_disposable_database(settings.DATABASE_URL)
+
     async for db in get_session():
         memory_service = MemoryService()
         reflection_service = ReflectionService()

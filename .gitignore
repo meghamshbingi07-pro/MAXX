@@ -13,8 +13,11 @@ env.bak/
 venv.bak/
 
 # Environment variables & secrets
-.env.local
-.env.*.local
+.env
+.env.*
+*.env
+!.env.example
+!**/.env.example
 
 # Unit test / coverage
 .pytest_cache/

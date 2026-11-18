@@ -5,6 +5,8 @@ Verify duplicate reflection behavior:
 3. Returned importance is the stored (original) one, not the new one
 """
 import asyncio
+from app.core.config import settings
+from app.core.test_safety import assert_disposable_database
 from app.db.session import get_session
 from app.services.reflection_service import ReflectionService
 from app.services.memory_service import MemoryService
@@ -14,6 +16,8 @@ from sqlalchemy import text
 REFLECTION_CONTENT = "The user is building MAXX as a cognitive AI platform."
 
 async def main():
+    # Fail-closed guard: prevent destructive execution against non-test databases
+    assert_disposable_database(settings.DATABASE_URL)
     # Step 0: Initialize DB tables
     print("=" * 60)
     print("STEP 0: Initializing database tables...")

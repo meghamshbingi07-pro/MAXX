@@ -1,4 +1,6 @@
 import asyncio
+from app.core.config import settings
+from app.core.test_safety import assert_disposable_database
 from app.db.session import get_session
 from app.services.context_service import ContextService
 from app.services.memory_service import MemoryService
@@ -44,6 +46,9 @@ async def run_test_scenario(db, query, memory_id_to_link=None, reflection_conten
     return relevant_context, debug_info
 
 async def main():
+    # Fail-closed guard: prevent destructive execution against non-test databases
+    assert_disposable_database(settings.DATABASE_URL)
+
     async for db in get_session():
 
         # Clean up existing reflections before tests to ensure a clean slate
@@ -104,4 +109,5 @@ async def main():
         await db.commit()
         print("Cleanup complete.")
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

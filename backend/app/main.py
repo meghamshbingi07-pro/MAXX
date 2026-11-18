@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import logging
 
 from fastapi import FastAPI
@@ -16,29 +17,32 @@ from app.core.exceptions import (
 )
 from app.db.init_db import init_db
 
+log_level = getattr(logging, settings.LOG_LEVEL, logging.INFO)
 logging.basicConfig(
-    level=logging.INFO,
+    level=log_level,
     format="%(levelname)s:%(name)s:%(message)s",
     force=True,
 )
 
-logging.getLogger("app").setLevel(logging.INFO)
+logging.getLogger("app").setLevel(log_level)
 logging.getLogger("app").propagate = True
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_db()
+    yield
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
-    version="0.1.0"
+    version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_exception_handler(
     MAXXException,
     maxx_exception_handler,
 )
-
-
-@app.on_event("startup")
-async def startup():
-    await init_db()
 
 
 app.include_router(chat_router)

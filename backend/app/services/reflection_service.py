@@ -120,11 +120,13 @@ def _parse_candidates(raw_output: str, valid_ids: set[int]) -> list[dict]:
     try:
         items = json.loads(cleaned)
     except json.JSONDecodeError as e:
-        print(f"[REFLECTION] JSON parse failed: {e}\nRaw output:\n{raw_output}")
+        logger.warning("[REFLECTION] JSON parse failed: %s", e)
+        if getattr(settings, "DEBUG_LOG_RAW_CONTENT", False):
+            logger.debug("[OPT-IN DEBUG] Raw reflection output:\n%s", raw_output)
         return []
  
     if not isinstance(items, list):
-        print(f"[REFLECTION] Expected JSON array, got {type(items).__name__}")
+        logger.warning("[REFLECTION] Expected JSON array, got %s", type(items).__name__)
         return []
  
     candidates = []
@@ -135,18 +137,19 @@ def _parse_candidates(raw_output: str, valid_ids: set[int]) -> list[dict]:
             importance = _clamp(float(item["importance"]), 0.5, 5.0)
             source_ids = [int(x) for x in item["source_memory_ids"]]
         except (KeyError, TypeError, ValueError) as e:
-            print(f"[REFLECTION] Skipping malformed candidate {i}: {e}")
+            logger.warning("[REFLECTION] Skipping malformed candidate %d: %s", i, e)
             continue
  
         if not content:
-            print(f"[REFLECTION] Skipping candidate {i}: empty content")
+            logger.warning("[REFLECTION] Skipping candidate %d: empty content", i)
             continue
  
         hallucinated = [mid for mid in source_ids if mid not in valid_ids]
         if hallucinated:
-            print(
-                f"[REFLECTION] Skipping candidate {i}: "
-                f"hallucinated memory IDs {hallucinated}"
+            logger.warning(
+                "[REFLECTION] Skipping candidate %d: hallucinated memory IDs %s",
+                i,
+                hallucinated,
             )
             continue
  
@@ -245,13 +248,14 @@ class ReflectionService:
         try:
             raw_output = await generate_response(messages)
         except Exception as e:
-            print(f"[REFLECTION] LLM call failed: {e}")
+            logger.error("[REFLECTION] LLM call failed: %s", e)
             return []
  
         candidates = _parse_candidates(raw_output, valid_ids)
-        print(
-            f"[REFLECTION] Batch ({len(memories)} memories) → "
-            f"{len(candidates)} valid candidates."
+        logger.info(
+            "[REFLECTION] Batch (%d memories) → %d valid candidates.",
+            len(memories),
+            len(candidates),
         )
         return candidates
  
@@ -272,10 +276,11 @@ class ReflectionService:
         batch_results = []
  
         for batch_index, batch in enumerate(batches):
-            print(
-                f"[REFLECTION] Processing batch "
-                f"{batch_index + 1}/{len(batches)} "
-                f"({len(batch)} memories)"
+            logger.info(
+                "[REFLECTION] Processing batch %d/%d (%d memories)",
+                batch_index + 1,
+                len(batches),
+                len(batch),
             )
             candidates = await self.generate_reflection_candidates(batch)
  
@@ -294,7 +299,7 @@ class ReflectionService:
                     elif result["status"] == "merged":
                         merged += 1
                 except Exception as e:
-                    print(f"[REFLECTION] store_reflection failed: {e}")
+                    logger.error("[REFLECTION] store_reflection failed: %s", e)
                     skipped += 1
  
             batch_results.append({
@@ -360,9 +365,10 @@ class ReflectionService:
  
         if existing and existing["distance"] < REFLECTION_DEDUP_THRESHOLD:
             reflection_id = existing["id"]
-            print(
-                f"[REFLECTION] Merge — reflection {reflection_id} "
-                f"(distance={existing['distance']:.4f})"
+            logger.info(
+                "[REFLECTION] Merge — reflection %s (distance=%.4f)",
+                reflection_id,
+                existing['distance'],
             )
             for memory_id in evidence_ids:
                 await db.execute(
@@ -415,7 +421,9 @@ class ReflectionService:
             )
  
         await db.commit()
-        logger.info("[REFLECTION] Stored id=%s: %s", reflection_id, content[:80])
+        logger.info("[REFLECTION] Stored id=%s importance=%.2f confidence=%.2f evidence_links=%d", reflection_id, importance, confidence, len(evidence_ids))
+        if getattr(settings, "DEBUG_LOG_RAW_CONTENT", False):
+            logger.debug("[OPT-IN DEBUG] Stored reflection content: %s", content)
         return {
             "status": "stored",
             "reflection_id": reflection_id,
